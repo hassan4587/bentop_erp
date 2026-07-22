@@ -1,3 +1,17 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Environment variables — NEVER commit these
 .env
-/src/generated/prisma
+.env.*
+!.env.example
+
+# Prisma generated client (regenerated via `npx prisma generate`, not stored in git)
+server/src/generated/
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
