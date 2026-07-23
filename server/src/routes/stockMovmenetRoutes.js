@@ -15,26 +15,55 @@ router.post(
       const rawMaterialId = Number(req.params.rawMaterialId);
       const { type, quantity, note } = req.body;
 
-      const material = await prisma.rawMaterial.findUnique({
-        where: { id: rawMaterialId },
-      });
-      if (!material) {
-        return res.status(404).json({ error: "Raw material not found" });
-      }
+      const movement = await prisma.$transaction(async (tx) => {
+        // Lock this specific raw material row until the transaction ends.
+        // Any other transaction trying to lock the same row will wait here.
+        const locked = await tx.$queryRaw`
+        SELECT * FROM "RawMaterial" WHERE id = ${rawMaterialId} FOR UPDATE
+      `;
+        const material = locked[0];
 
-      const signedQuantity = type === "PURCHASE" ? quantity : -quantity;
+        if (!material) {
+          const err = new Error("NOT_FOUND");
+          throw err;
+        }
 
-      const movement = await prisma.stockMovement.create({
-        data: { rawMaterialId, type, quantity: signedQuantity, note },
+        // Now that we hold the lock, this read reflects the true current state —
+        // no other transaction can sneak in a write between this and our create() below.
+        const movements = await tx.stockMovement.findMany({
+          where: { rawMaterialId },
+        });
+        const currentStock = movements.reduce((sum, m) => sum + m.quantity, 0);
+
+        const signedQuantity = type === "PURCHASE" ? quantity : -quantity;
+
+        if (type === "CONSUMPTION" && quantity > currentStock) {
+          const err = new Error(
+            `Cannot consume ${quantity} ${material.unit} — only ${currentStock} ${material.unit} available`,
+          );
+          err.code = "INSUFFICIENT_STOCK";
+          throw err;
+        }
+
+        return tx.stockMovement.create({
+          data: { rawMaterialId, type, quantity: signedQuantity, note },
+        });
       });
 
       res.status(201).json(movement);
     } catch (error) {
+      if (error.message === "NOT_FOUND") {
+        return res.status(404).json({ error: "Raw material not found" });
+      }
+      if (error.code === "INSUFFICIENT_STOCK") {
+        return res.status(409).json({ error: error.message });
+      }
       console.error(error);
       res.status(500).json({ error: "Failed to record stock movement" });
     }
   },
 );
+
 // LIST movement history for a specific raw material
 router.get("/:rawMaterialId/movements", async (req, res) => {
   try {
