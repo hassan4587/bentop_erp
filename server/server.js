@@ -3,6 +3,7 @@ dotenv.config();
 import express from "express";
 import rawMaterialRouter from "./src/routes/rawMaterialRoutes.js";
 import stockMovementRouter from "./src/routes/stockMovmenetRoutes.js";
+import productRouter from "./src/routes/productRoutes.js";
 import authRouter from "./src/routes/authRoutes.js";
 import { authenticate } from "./src/middlewares/authMiddleware.js";
 import cors from "cors";
@@ -22,7 +23,7 @@ app.use(express.json());
 app.use("/api/auth", authRouter);
 app.use("/api/stock-movement", authenticate, stockMovementRouter);
 app.use("/api/raw-materials", authenticate, rawMaterialRouter);
-
+app.use("/api/products", authenticate, productRouter);
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });

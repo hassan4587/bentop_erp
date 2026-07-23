@@ -12,13 +12,14 @@ datasource db {
 }
 
 model RawMaterial {
-  id          Int      @id @default(autoincrement())
-  name        String
-  unit        String
-  reorderLevel Float   @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-   movements     StockMovement[]
+  id            Int             @id @default(autoincrement())
+  name          String
+  unit          String
+  reorderLevel  Float           @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  movements     StockMovement[]
+  bomItems      BomItem[]
 }
 
 model StockMovement {
@@ -38,4 +39,36 @@ model User {
   passwordHash String
   name         String?
   createdAt    DateTime @default(now())
+}
+
+
+model Product {
+  id        Int              @id @default(autoincrement())
+  name      String
+  unit      String           // e.g. "bottle", "pack"
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  bomItems  BomItem[]
+  movements ProductMovement[]
+}
+
+model BomItem {
+  id             Int         @id @default(autoincrement())
+  product        Product     @relation(fields: [productId], references: [id])
+  productId      Int
+  rawMaterial    RawMaterial @relation(fields: [rawMaterialId], references: [id])
+  rawMaterialId  Int
+  quantityPerUnit Float      // how much of this raw material is needed to make ONE unit of the product
+
+  @@unique([productId, rawMaterialId]) // prevents duplicate BOM lines for the same material on the same product
+}
+
+model ProductMovement {
+  id         Int      @id @default(autoincrement())
+  product    Product  @relation(fields: [productId], references: [id])
+  productId  Int
+  type       String   // "PRODUCTION" (stock in) or "SALE" (stock out) for now
+  quantity   Float
+  note       String?
+  createdAt  DateTime @default(now())
 }
