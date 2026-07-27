@@ -50,6 +50,7 @@ model Product {
   updatedAt DateTime         @updatedAt
   bomItems  BomItem[]
   movements ProductMovement[]
+  batches       ProductionBatch[]
 }
 
 model BomItem {
@@ -71,4 +72,14 @@ model ProductMovement {
   quantity   Float
   note       String?
   createdAt  DateTime @default(now())
+}
+
+
+model ProductionBatch {
+  id          Int      @id @default(autoincrement())
+  product     Product  @relation(fields: [productId], references: [id])
+  productId   Int
+  quantity    Float    // how many units of the product were produced
+  note        String?
+  createdAt   DateTime @default(now())
 }
