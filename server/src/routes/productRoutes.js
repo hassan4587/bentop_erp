@@ -153,7 +153,7 @@ router.delete("/:id/bom/:rawMaterialId", async (req, res) => {
     const productId = Number(req.params.id);
     const rawMaterialId = Number(req.params.rawMaterialId);
 
-    await prisma.billOfMaterials.delete({
+    await prisma.bomItem.delete({
       where: { productId_rawMaterialId: { productId, rawMaterialId } },
     });
 
