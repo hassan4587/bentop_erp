@@ -2,14 +2,21 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import Login from "./pages/Login";
 import RawMaterialsList from "./pages/RawMaterialsList";
-
+import Products from "./pages/Products";
+import ProductDetail from "./pages/ProductDetail";
+import Navbar from "./components/Navbar";
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
 
   if (loading) return <div className="p-8">Loading...</div>;
   if (!user) return <Navigate to="/login" replace />;
 
-  return children;
+  return (
+    <>
+      <Navbar />
+      {children}
+    </>
+  );
 }
 
 function AppRoutes() {
@@ -30,6 +37,23 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <RawMaterialsList />
+          </ProtectedRoute>
+        }
+      />
+      \
+      <Route
+        path="/products"
+        element={
+          <ProtectedRoute>
+            <Products />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/products/:id"
+        element={
+          <ProtectedRoute>
+            <ProductDetail />
           </ProtectedRoute>
         }
       />
