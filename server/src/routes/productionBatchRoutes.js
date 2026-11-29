@@ -10,6 +10,9 @@ router.post("/", validate(createBatchSchema), async (req, res) => {
     const { productId, quantity, note } = req.body;
 
     const batch = await prisma.$transaction(async (tx) => {
+      // Serialize finished stock changes with sales confirmations.
+      const products = await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId} FOR UPDATE`;
+      if (!products.length) throw new Error("PRODUCT_NOT_FOUND");
       // 1. Fetch the product's recipe
       const bomItems = await tx.bomItem.findMany({
         where: { productId },
@@ -28,13 +31,9 @@ router.post("/", validate(createBatchSchema), async (req, res) => {
         .map((b) => b.rawMaterialId)
         .sort((a, b) => a - b);
 
-      const lockedMaterials = await tx.$queryRaw`
-        SELECT * FROM "RawMaterial" WHERE id = ANY(${rawMaterialIds}) FOR UPDATE
+      await tx.$queryRaw`
+        SELECT * FROM "RawMaterial" WHERE id = ANY(${rawMaterialIds}) ORDER BY id FOR UPDATE
       `;
-
-      const materialById = Object.fromEntries(
-        lockedMaterials.map((m) => [m.id, m]),
-      );
 
       // 3. Calculate required quantity of each raw material, and check stock
       const shortages = [];
@@ -102,6 +101,9 @@ router.post("/", validate(createBatchSchema), async (req, res) => {
 
     res.status(201).json(batch);
   } catch (error) {
+    if (error.message === "PRODUCT_NOT_FOUND") {
+      return res.status(404).json({ error: "Product not found" });
+    }
     if (error.message === "NO_RECIPE") {
       return res
         .status(400)

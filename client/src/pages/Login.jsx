@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/auth";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -40,10 +40,11 @@ export default function Login() {
           </div>
         )}
 
-        <label className="block mb-1 text-sm font-medium text-gray-700">
+        <label htmlFor="login-email" className="block mb-1 text-sm font-medium text-gray-700">
           Email
         </label>
         <input
+          id="login-email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -51,10 +52,11 @@ export default function Login() {
           className="w-full mb-4 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
 
-        <label className="block mb-1 text-sm font-medium text-gray-700">
+        <label htmlFor="login-password" className="block mb-1 text-sm font-medium text-gray-700">
           Password
         </label>
         <input
+          id="login-password"
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}

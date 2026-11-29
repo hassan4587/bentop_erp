@@ -215,11 +215,12 @@ export default function ProductDetail() {
         ) : (
           <form onSubmit={handleCreateBatch} className="flex gap-2 items-end">
             <div className="w-40">
-              <label className="block mb-1 text-sm font-medium text-gray-700">
+              <label htmlFor="batch-quantity" className="block mb-1 text-sm font-medium text-gray-700">
                 Quantity ({product.unit})
               </label>
               <input
                 type="number"
+                id="batch-quantity"
                 min="0.01"
                 step="any"
                 value={batchQuantity}

@@ -12,74 +12,180 @@ datasource db {
 }
 
 model RawMaterial {
-  id            Int             @id @default(autoincrement())
-  name          String
-  unit          String
-  reorderLevel  Float           @default(0)
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  movements     StockMovement[]
-  bomItems      BomItem[]
+  id           Int             @id @default(autoincrement())
+  name         String
+  unit         String
+  reorderLevel Float           @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  movements    StockMovement[]
+  bomItems     BomItem[]
 }
 
 model StockMovement {
-  id             Int         @id @default(autoincrement())
-  rawMaterial    RawMaterial @relation(fields: [rawMaterialId], references: [id])
-  rawMaterialId  Int
-  type           String      // "PURCHASE", "CONSUMPTION", "ADJUSTMENT"
-  quantity       Float
-  note           String?
-  createdAt      DateTime    @default(now())
+  id            Int         @id @default(autoincrement())
+  rawMaterial   RawMaterial @relation(fields: [rawMaterialId], references: [id])
+  rawMaterialId Int
+  type          String // "PURCHASE", "CONSUMPTION", "ADJUSTMENT"
+  quantity      Float
+  note          String?
+  createdAt     DateTime    @default(now())
 }
-
 
 model User {
-  id           Int      @id @default(autoincrement())
-  email        String   @unique
-  passwordHash String
-  name         String?
-  createdAt    DateTime @default(now())
+  id               Int       @id @default(autoincrement())
+  email            String    @unique
+  sales            Sale[]    @relation("SaleCreator")
+  confirmedSales   Sale[]    @relation("SaleConfirmer")
+  payments         Payment[] @relation("PaymentRecorder")
+  reversedPayments Payment[] @relation("PaymentReverser")
+  passwordHash     String
+  name             String?
+  createdAt        DateTime  @default(now())
 }
 
-
 model Product {
-  id        Int              @id @default(autoincrement())
+  id        Int               @id @default(autoincrement())
   name      String
-  unit      String           // e.g. "bottle", "pack"
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  unit      String // e.g. "bottle", "pack"
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
   bomItems  BomItem[]
   movements ProductMovement[]
-  batches       ProductionBatch[]
+  batches   ProductionBatch[]
+  saleItems SaleItem[]
 }
 
 model BomItem {
-  id             Int         @id @default(autoincrement())
-  product        Product     @relation(fields: [productId], references: [id])
-  productId      Int
-  rawMaterial    RawMaterial @relation(fields: [rawMaterialId], references: [id])
-  rawMaterialId  Int
-  quantityPerUnit Float      // how much of this raw material is needed to make ONE unit of the product
+  id              Int         @id @default(autoincrement())
+  product         Product     @relation(fields: [productId], references: [id])
+  productId       Int
+  rawMaterial     RawMaterial @relation(fields: [rawMaterialId], references: [id])
+  rawMaterialId   Int
+  quantityPerUnit Float // how much of this raw material is needed to make ONE unit of the product
 
   @@unique([productId, rawMaterialId]) // prevents duplicate BOM lines for the same material on the same product
 }
 
 model ProductMovement {
-  id         Int      @id @default(autoincrement())
-  product    Product  @relation(fields: [productId], references: [id])
+  saleItemId Int?      @unique
+  saleItem   SaleItem? @relation(fields: [saleItemId], references: [id], onDelete: Restrict)
+  id         Int       @id @default(autoincrement())
+  product    Product   @relation(fields: [productId], references: [id])
   productId  Int
-  type       String   // "PRODUCTION" (stock in) or "SALE" (stock out) for now
+  type       String // "PRODUCTION" (stock in) or "SALE" (stock out) for now
   quantity   Float
   note       String?
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
 }
 
-
 model ProductionBatch {
-  id          Int      @id @default(autoincrement())
-  product     Product  @relation(fields: [productId], references: [id])
+  id        Int      @id @default(autoincrement())
+  product   Product  @relation(fields: [productId], references: [id])
+  productId Int
+  quantity  Float // how many units of the product were produced
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+enum SaleStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CARD
+  OTHER
+}
+
+model Customer {
+  id             Int      @id @default(autoincrement())
+  name           String
+  phone          String?
+  email          String?
+  billingAddress String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  sales          Sale[]
+}
+
+model Sale {
+  id            Int        @id @default(autoincrement())
+  number        String     @unique @default(dbgenerated("('SAL-'::text || nextval('sale_number_seq'::regclass)::text)"))
+  customerId    Int
+  customer      Customer   @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  status        SaleStatus @default(DRAFT)
+  currency      String     @db.VarChar(3)
+  note          String?
+  createdById   Int
+  createdBy     User       @relation("SaleCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  confirmedById Int?
+  confirmedBy   User?      @relation("SaleConfirmer", fields: [confirmedById], references: [id], onDelete: Restrict)
+  confirmedAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  items         SaleItem[]
+  invoice       Invoice?
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model SaleItem {
+  id          Int              @id @default(autoincrement())
+  saleId      Int
+  sale        Sale             @relation(fields: [saleId], references: [id], onDelete: Restrict)
   productId   Int
-  quantity    Float    // how many units of the product were produced
-  note        String?
-  createdAt   DateTime @default(now())
+  product     Product          @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productName String
+  unit        String
+  quantity    Float
+  unitPrice   Decimal          @db.Decimal(18, 2)
+  lineTotal   Decimal          @db.Decimal(18, 2)
+  movement    ProductMovement?
+
+  @@unique([saleId, productId])
+  @@index([productId])
+}
+
+model Invoice {
+  id             Int       @id @default(autoincrement())
+  number         String    @unique @default(dbgenerated("('INV-'::text || nextval('invoice_number_seq'::regclass)::text)"))
+  saleId         Int       @unique
+  sale           Sale      @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  customerName   String
+  customerPhone  String?
+  customerEmail  String?
+  billingAddress String?
+  currency       String    @db.VarChar(3)
+  total          Decimal   @db.Decimal(18, 2)
+  issuedAt       DateTime  @default(now())
+  dueDate        DateTime? @db.Date
+  payments       Payment[]
+
+  @@index([issuedAt])
+}
+
+model Payment {
+  id             Int           @id @default(autoincrement())
+  invoiceId      Int
+  invoice        Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amount         Decimal       @db.Decimal(18, 2)
+  method         PaymentMethod
+  reference      String?
+  idempotencyKey String
+  paidAt         DateTime
+  createdAt      DateTime      @default(now())
+  recordedById   Int
+  recordedBy     User          @relation("PaymentRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+  reversedAt     DateTime?
+  reversalReason String?
+  reversedById   Int?
+  reversedBy     User?         @relation("PaymentReverser", fields: [reversedById], references: [id], onDelete: Restrict)
+
+  @@unique([invoiceId, idempotencyKey])
 }

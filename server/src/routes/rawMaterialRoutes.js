@@ -72,7 +72,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // UPDATE a raw material's definition (name, unit, reorderLevel — NOT stock)
-router.put("/:id", async (req, res) => {
+router.put("/:id", validate(updateRawMaterialSchema), async (req, res) => {
   try {
     const id = Number(req.params.id);
     const { name, unit, reorderLevel } = req.body;
